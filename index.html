@@ -38,17 +38,6 @@
         </div>
       </div>
 
-      <!-- Setup Notice if supabase-config.js still has placeholders -->
-      <div class="auth-config-box hidden" id="auth-config-box">
-        <div class="auth-config-header">
-          <strong>Connect Your Supabase Project</strong>
-          <small>Paste your Project URL &amp; Anon Key (or edit <code>supabase-config.js</code>)</small>
-        </div>
-        <input type="url" id="cfg-supabase-url" placeholder="https://your-project.supabase.co" autocomplete="off" />
-        <input type="text" id="cfg-supabase-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." autocomplete="off" />
-        <button type="button" id="save-supabase-cfg-btn" class="btn-primary-sm full-w">Connect Supabase</button>
-      </div>
-
       <!-- Auth Tabs -->
       <div class="auth-tabs" role="tablist">
         <button type="button" class="auth-tab active" data-auth-mode="signin" role="tab" aria-selected="true">Log In</button>
@@ -81,7 +70,6 @@
       </button>
 
       <div class="auth-footer-links">
-        <button type="button" id="toggle-config-btn" class="text-link-btn">Configure Supabase keys</button>
         <span class="auth-proto-note" id="auth-proto-note"></span>
       </div>
     </div>

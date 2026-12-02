@@ -56,7 +56,6 @@
   const appRoot = document.getElementById('app-root');
   const authAlertEl = document.getElementById('auth-alert');
   const authSubmitBtn = document.getElementById('auth-submit-btn');
-  const authConfigBox = document.getElementById('auth-config-box');
 
   const syncPill = document.getElementById('sync-status-pill');
   const syncTextEl = document.getElementById('sync-status-text');
@@ -81,10 +80,8 @@
 
   function resolveSupabaseCredentials() {
     const cfg = window.SUPABASE_CONFIG || {};
-    const ssUrl = sessionStorage.getItem('sb_runtime_url');
-    const ssKey = sessionStorage.getItem('sb_runtime_key');
-    const url = ssUrl || cfg.url || '';
-    const anonKey = ssKey || cfg.anonKey || '';
+    const url = (cfg.url || '').trim();
+    const anonKey = (cfg.anonKey || '').trim();
     const isValid =
       url.startsWith('http') &&
       !url.includes('YOUR_SUPABASE') &&
@@ -119,14 +116,15 @@
 
     const { url, anonKey, isValid } = resolveSupabaseCredentials();
     if (!isValid || !window.supabase) {
-      authConfigBox.classList.remove('hidden');
-      if (url && !url.includes('YOUR_SUPABASE')) document.getElementById('cfg-supabase-url').value = url;
-      if (anonKey && !anonKey.includes('YOUR_SUPABASE')) document.getElementById('cfg-supabase-key').value = anonKey;
       showAuthScreen();
+      showAuthAlert(
+        !window.supabase
+          ? 'Supabase SDK failed to load. Please check your internet connection and refresh.'
+          : 'Supabase configuration is missing in supabase-config.js.'
+      );
       return;
     }
 
-    authConfigBox.classList.add('hidden');
     sb = window.supabase.createClient(url, anonKey);
 
     // Handle active session
@@ -1639,28 +1637,10 @@
       });
     });
 
-    document.getElementById('toggle-config-btn').addEventListener('click', () => {
-      authConfigBox.classList.toggle('hidden');
-    });
-
-    document.getElementById('save-supabase-cfg-btn').addEventListener('click', async () => {
-      const url = document.getElementById('cfg-supabase-url').value.trim();
-      const key = document.getElementById('cfg-supabase-key').value.trim();
-      if (!url.startsWith('http') || key.length < 20) {
-        showAuthAlert('Please enter a valid Supabase Project URL and Anon Key.');
-        return;
-      }
-      sessionStorage.setItem('sb_runtime_url', url);
-      sessionStorage.setItem('sb_runtime_key', key);
-      clearAuthAlert();
-      await initSupabaseAndAuth();
-    });
-
     document.getElementById('auth-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!sb) {
-        authConfigBox.classList.remove('hidden');
-        showAuthAlert('Connect your Supabase project URL & Anon Key first.');
+        showAuthAlert('Supabase client is not initialized. Please refresh the page.');
         return;
       }
       clearAuthAlert();
@@ -1688,8 +1668,7 @@
 
     document.getElementById('google-oauth-btn').addEventListener('click', async () => {
       if (!sb) {
-        authConfigBox.classList.remove('hidden');
-        showAuthAlert('Connect your Supabase project URL & Anon Key first.');
+        showAuthAlert('Supabase client is not initialized. Please refresh the page.');
         return;
       }
       clearAuthAlert();

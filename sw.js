@@ -1,6 +1,6 @@
 /* TrelloClone Service Worker — App Shell Caching for PWA Installability */
 
-const CACHE_NAME = 'trelloclone-pwa-v1';
+const CACHE_NAME = 'trelloclone-pwa-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -53,20 +53,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Network-first for local app files so deployments update immediately; fallback to cache offline
   if (url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(request).then((cached) => {
-        const networkFetch = fetch(request)
-          .then((res) => {
-            if (res && res.status === 200) {
-              const clone = res.clone();
-              caches.open(CACHE_NAME).then((c) => c.put(request, clone));
-            }
-            return res;
-          })
-          .catch(() => cached);
-        return cached || networkFetch;
-      })
+      fetch(request)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(request, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(request))
     );
   }
 });
