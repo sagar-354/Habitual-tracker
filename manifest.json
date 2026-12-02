@@ -1,0 +1,25 @@
+{
+  "name": "TrelloClone — Synced Kanban & Planner",
+  "short_name": "TrelloClone",
+  "description": "Multi-device Kanban Board, Split-Inbox, and Planner synced in real time with Supabase.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1d2125",
+  "theme_color": "#1d2125",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
