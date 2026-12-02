@@ -1,6 +1,6 @@
 /* TrelloClone Service Worker — App Shell Caching for PWA Installability */
 
-const CACHE_NAME = 'trelloclone-pwa-v2';
+const CACHE_NAME = 'trelloclone-pwa-v3';
 const APP_SHELL = [
   './',
   './index.html',

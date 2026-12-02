@@ -10,6 +10,7 @@
   // Supabase Runtime State
   let sb = null;
   let currentUser = null;
+  let isLoadingUserId = null;
   let realtimeChannel = null;
   let authMode = 'signin'; // 'signin' | 'signup'
   let deferredInstallPrompt = null;
@@ -156,23 +157,43 @@
   }
 
   async function handleSignedIn(user) {
-    currentUser = user;
-    authScreen.classList.add('hidden');
-    appRoot.classList.remove('hidden');
-
-    const email = user.email || 'Account';
-    document.getElementById('account-email-display').textContent = email;
-    document.getElementById('user-initials').textContent = email.slice(0, 2).toUpperCase();
-
+    if (!user || (currentUser && currentUser.id === user.id) || isLoadingUserId === user.id) {
+      return;
+    }
+    isLoadingUserId = user.id;
+    authSubmitBtn.disabled = true;
+    authSubmitBtn.textContent = 'Loading workspace...';
     setSyncStatus('syncing', 'Loading...');
+
     try {
-      state = await S.fetchWorkspace(sb, user.id);
+      const loaded = await S.fetchWorkspace(sb, user.id);
+      currentUser = user;
+      state = loaded;
+
+      const email = user.email || 'Account';
+      document.getElementById('account-email-display').textContent = email;
+      document.getElementById('user-initials').textContent = email.slice(0, 2).toUpperCase();
+
+      authScreen.classList.add('hidden');
+      appRoot.classList.remove('hidden');
+
       setSyncStatus('synced', 'Synced');
       attachRealtimeSubscription(user.id);
       renderAll();
     } catch (err) {
+      currentUser = null;
+      showAuthScreen();
       setSyncStatus('offline', 'Sync error');
-      showToast(`Load error: ${err.message}`);
+      const msg = err?.message || 'Failed to load workspace.';
+      if (/relation .* does not exist|schema cache/i.test(msg)) {
+        showAuthAlert('Database tables not found. Run supabase-schema.sql in your Supabase SQL Editor first.');
+      } else {
+        showAuthAlert(`Workspace load error: ${msg}`);
+      }
+    } finally {
+      isLoadingUserId = null;
+      authSubmitBtn.disabled = false;
+      authSubmitBtn.textContent = authMode === 'signin' ? 'Log In' : 'Create Account';
     }
   }
 
@@ -1647,22 +1668,38 @@
       const email = document.getElementById('auth-email').value.trim();
       const password = document.getElementById('auth-password').value;
       authSubmitBtn.disabled = true;
+      authSubmitBtn.textContent = authMode === 'signin' ? 'Logging in...' : 'Creating account...';
 
       try {
         if (authMode === 'signin') {
-          const { error } = await sb.auth.signInWithPassword({ email, password });
+          const { data, error } = await sb.auth.signInWithPassword({ email, password });
           if (error) throw error;
+          if (data?.session?.user) {
+            await handleSignedIn(data.session.user);
+          }
         } else {
-          const { data, error } = await sb.auth.signUp({ email, password });
+          const { data, error } = await sb.auth.signUp({
+            email,
+            password,
+            options: { emailRedirectTo: window.location.origin + window.location.pathname },
+          });
           if (error) throw error;
-          if (!data.session) {
-            showAuthAlert('Account created! Check your email inbox to confirm, then log in.', true);
+
+          if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+            showAuthAlert('An account with this email already exists. Switch to Log In.');
+          } else if (data?.session?.user) {
+            await handleSignedIn(data.session.user);
+          } else {
+            showAuthAlert('Account created! Check your email inbox to confirm your email, then log in.', true);
           }
         }
       } catch (err) {
         showAuthAlert(err.message || 'Authentication failed');
       } finally {
-        authSubmitBtn.disabled = false;
+        if (!currentUser) {
+          authSubmitBtn.disabled = false;
+          authSubmitBtn.textContent = authMode === 'signin' ? 'Log In' : 'Create Account';
+        }
       }
     });
 
@@ -1672,6 +1709,26 @@
         return;
       }
       clearAuthAlert();
+
+      // Preflight check so we show a friendly message instead of redirecting to raw JSON if Google is disabled
+      const { url, anonKey } = resolveSupabaseCredentials();
+      try {
+        const res = await fetch(`${url.replace(/\/$/, '')}/auth/v1/settings`, {
+          headers: { apikey: anonKey },
+        });
+        if (res.ok) {
+          const settings = await res.json();
+          if (settings?.external && settings.external.google === false) {
+            showAuthAlert(
+              'Google Sign-In is not enabled in your Supabase project yet. Enable Google under Authentication → Providers in Supabase Dashboard, or sign up with Email & Password.'
+            );
+            return;
+          }
+        }
+      } catch {
+        // Proceed to OAuth redirect if preflight fails
+      }
+
       const { error } = await sb.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo: window.location.origin + window.location.pathname },
